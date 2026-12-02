@@ -1,0 +1,23 @@
+﻿name: Test EC2 Self-Hosted Runner
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify-runner:
+    name: Verify EC2 Runner
+    runs-on: [self-hosted, linux, x64, aws-cloud-practice-api]
+    timeout-minutes: 5
+
+    steps:
+      - name: Verify runner environment
+        run: |
+          echo "GitHub Actions runner is working"
+          echo "Hostname:"
+          hostname
+          echo "User:"
+          whoami
+          echo "Working directory:"
+          pwd
