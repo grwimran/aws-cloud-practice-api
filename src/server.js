@@ -1,6 +1,8 @@
+
 require('dotenv').config();
 const express = require('express');
 const pool = require('./db');
+const redisClient = require('./config/redis');
 const customersRouter = require('./routes/customers');
 const ordersRouter = require('./routes/orders');
 
@@ -16,11 +18,29 @@ app.get('/', (_req, res) => {
 });
 
 app.get('/health', async (_req, res) => {
+  const health = {
+    status: 'ok',
+    database: 'connected',
+    redis: 'connected'
+  };
+
   try {
     await pool.query('SELECT 1');
-    res.json({ status: 'ok', database: 'connected' });
-  } catch (_error) {
-    res.status(503).json({ status: 'error', database: 'unavailable' });
+
+    if (!redisClient.isReady) {
+      throw new Error('Redis is not ready');
+    }
+
+    await redisClient.ping();
+    res.json(health);
+  } catch (error) {
+    console.error('Health check failed:', error.message);
+
+    res.status(503).json({
+      status: 'error',
+      database: pool ? 'unknown' : 'unavailable',
+      redis: redisClient.isReady ? 'connected' : 'unavailable'
+    });
   }
 });
 
@@ -33,4 +53,22 @@ app.use((error, _req, res, _next) => {
 });
 
 const port = Number(process.env.PORT || 3000);
-app.listen(port, () => console.log(`API listening on port ${port}`));
+
+async function startServer() {
+  try {
+    await pool.query('SELECT 1');
+    console.log('PostgreSQL connected');
+
+    await redisClient.connect();
+    console.log('Redis connected');
+
+    app.listen(port, () => {
+      console.log(`API listening on port ${port}`);
+    });
+  } catch (error) {
+    console.error('Application startup failed:', error);
+    process.exit(1);
+  }
+}
+
+startServer();
