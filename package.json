@@ -1,0 +1,20 @@
+{
+  "name": "aws-cloud-practice-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A small Express and PostgreSQL CRUD API for AWS and Docker practice",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "redis": "^6.4.0"
+  }
+}
