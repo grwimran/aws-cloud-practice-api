@@ -1,5 +1,5 @@
 
-name: Build and Push to Amazon ECR
+name: CI/CD - Amazon ECR and EC2
 
 on:
   push:
@@ -20,12 +20,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: ecr-build-main
-  cancel-in-progress: true
+  group: aws-cloud-practice-api-main
+  cancel-in-progress: false
 
 jobs:
   build-and-push:
     name: Test, Build and Push Docker Image
+    if: github.ref == 'refs/heads/main'
     runs-on: [self-hosted, linux, x64, aws-cloud-practice-api]
     timeout-minutes: 20
 
@@ -36,10 +37,10 @@ jobs:
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
@@ -77,3 +78,18 @@ jobs:
 
           sudo -n docker push "$IMAGE_URI:latest"
           sudo -n docker push "$IMAGE_URI:$GITHUB_SHA"
+
+  deploy:
+    name: Deploy to EC2
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, linux, x64, aws-cloud-practice-api]
+    timeout-minutes: 10
+
+    steps:
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      - name: Deploy application
+        run: |
+          sudo -n /opt/cloud-practice-api/deploy/deploy.sh "$GITHUB_SHA"
