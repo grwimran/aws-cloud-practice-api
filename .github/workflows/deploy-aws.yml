@@ -1,0 +1,65 @@
+name: Build and Push to Amazon ECR
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'src/**'
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-aws.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecr-build-main
+  cancel-in-progress: true
+
+jobs:
+  build-and-push:
+    name: Build and Push Docker Image
+    runs-on: [self-hosted, linux, x64, aws-cloud-practice-api]
+    timeout-minutes: 20
+
+    env:
+      AWS_REGION: ap-southeast-2
+      ECR_REPOSITORY: aws-cloud-practice-api
+      AWS_ACCOUNT_ID: '470910356186'
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify AWS identity
+        run: |
+          aws sts get-caller-identity
+
+      - name: Authenticate Docker to Amazon ECR
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | sudo -n docker login \
+              --username AWS \
+              --password-stdin \
+              "$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+
+      - name: Build Docker image
+        run: |
+          IMAGE_URI="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY"
+
+          sudo -n docker build \
+            --pull \
+            -t "$IMAGE_URI:latest" \
+            -t "$IMAGE_URI:$GITHUB_SHA" \
+            .
+
+      - name: Push Docker images to ECR
+        run: |
+          IMAGE_URI="$AWS_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/$ECR_REPOSITORY"
+
+          sudo -n docker push "$IMAGE_URI:latest"
+          sudo -n docker push "$IMAGE_URI:$GITHUB_SHA"
